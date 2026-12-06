@@ -1,10 +1,27 @@
 HEALTHY HUT - DEPLOYMENT NOTES
 ==============================
-1. Upload everything in this folder (including the hidden .htaccess) to public_html of healthyhut.in.
-   Netlify / Cloudflare Pages / Vercel: drag the folder in as a static site (ignore .htaccess there).
-2. Open https://healthyhut.in and submit one test PIN code on the home page.
-   Confirm it reaches your Formspree inbox (https://formspree.io/f/mgakbznl). Confirm the form in Formspree if asked.
-3. Submit sitemap.xml in Google Search Console: https://healthyhut.in/sitemap.xml
-4. Add your FSSAI licence number to the footer once you have it.
-5. Instagram: https://www.instagram.com/healthyhut.india/
+1. Upload everything in this folder to the web root of healthyhut.in (public_html on Apache hosting).
+   Netlify / Cloudflare Pages / Vercel: drag the folder in as a static site.
+
+2. Lead log (Google Sheet)
+   Enquiries, PIN checks and order requests are posted to the Google Apps Script URL in
+   assets/data.js (cfg.logUrl). Formspree is no longer used; it is only a fallback if logUrl is empty.
+   After deploying, open the site, check one test PIN (e.g. 500013) and confirm a row
+   (type = pin_check) appears in the Sheet. The script must read e.postData.contents as JSON.
+   Each row carries the traffic source (UTM or referrer, else "direct").
+
+3. FSSAI licence number (23623030000604) is already in every page footer and on the Contact page.
+
+4. Google Tag Manager is optional. When you have a GTM-XXXX ID, put it in cfg.gtm in assets/data.js
+   (GA4 and Meta Pixel IDs go in cfg.ga4 and cfg.metaPixel). Leave empty to run without tags.
+   Tags load only after the visitor accepts the cookie banner.
+
+5. Cache version: pages load assets/app.js, assets/data.js and assets/style.css with a version
+   query (currently ?v=20261206b). After you change any of those three files, bump it:
+       python3 tools/bust.py <new-version>      e.g. python3 tools/bust.py 20261207a
+   and deploy the changed HTML pages together with the assets.
+
+6. Submit sitemap.xml in Google Search Console: https://healthyhut.in/sitemap.xml
+
+7. Instagram: https://www.instagram.com/healthyhut.india/
 Contact on site: 8712569303, hello@healthyhut.in
