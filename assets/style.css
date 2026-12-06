@@ -213,3 +213,4 @@ body:has(#checkout) .wafloat,body:has(input:focus) .wafloat,body:has(textarea:fo
 .pbox .px{position:absolute;top:8px;right:8px;width:44px;height:44px;border-radius:50%;border:0;background:transparent;font-size:1.7rem;line-height:1;color:var(--ragi);cursor:pointer}.pbox .px:hover{background:rgba(90,58,41,.1)}
 @keyframes pmin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.pbox{animation:none}}
+body:has(form:focus-within) .sticky,body:has(form:focus-within) .wafloat{display:none}
