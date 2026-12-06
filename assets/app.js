@@ -40,22 +40,32 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeBag()})
 render();
 (function(){var m=location.search.match(/[?&]add=([^&]+)/);if(m&&!window.__added){window.__added=1;try{addItem(lineFor(decodeURIComponent(m[1]),1))}catch(e){}}})();
 /* delivery PIN checker */
-function inHyd(pin,loc){var n=+pin;if(n>=500001&&n<=500100)return true;if(loc&&loc.latitude>=17.2&&loc.latitude<=17.65&&loc.longitude>=78.2&&loc.longitude<=78.65)return true;return false}
+function inHyd(pin){var n=+pin;return n>=500001&&n<=500100}
+/* device PIN via OpenStreetMap Nominatim; resolves to a 6-digit string or '' on any failure, never rejects */
+function devicePin(loc){return new Promise(function(res){try{var ac=new AbortController(),t=setTimeout(function(){ac.abort()},4000);fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&lat='+encodeURIComponent(loc.latitude)+'&lon='+encodeURIComponent(loc.longitude),{signal:ac.signal,headers:{'Accept':'application/json'}}).then(function(r){return r.ok?r.json():null}).then(function(j){clearTimeout(t);var pc=j&&j.address&&j.address.postcode;pc=pc?String(pc).replace(/\s+/g,''):'';res(/^\d{6}$/.test(pc)?pc:'')}).catch(function(){clearTimeout(t);res('')})}catch(x){res('')}})}
+/* confirmation dialog when the typed PIN and the location PIN differ; resolves to the chosen PIN, or null if dismissed */
+function pinModal(typed,dev,opener){return new Promise(function(res){var ov=document.createElement('div');ov.className='pmod';ov.innerHTML='<div class="pbox" role="dialog" aria-modal="true" aria-labelledby="pmt"><button type="button" class="px" aria-label="Close">&times;</button><h2 id="pmt">Confirm your PIN code</h2><p>You entered '+typed+', but your location shows '+dev+'. Which PIN should we check?</p><div class="pa"><button type="button" class="btn green" data-c="'+dev+'">Check '+dev+' (my location)</button><button type="button" class="btn ghost" data-c="'+typed+'">Check '+typed+' (what I typed)</button></div></div>';document.body.appendChild(ov);var box=$('.pbox',ov);
+function fo(){return $$('button',box)}
+function close(v){document.removeEventListener('keydown',kd,true);ov.parentNode.removeChild(ov);try{opener.focus()}catch(x){}res(v)}
+function kd(e){if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(null)}else if(e.key==='Tab'){var b=fo(),i=b.indexOf(document.activeElement);if(i<0){e.preventDefault();b[0].focus()}else if(e.shiftKey&&i===0){e.preventDefault();b[b.length-1].focus()}else if(!e.shiftKey&&i===b.length-1){e.preventDefault();b[0].focus()}}}
+document.addEventListener('keydown',kd,true);
+ov.addEventListener('click',function(e){var t=e.target.closest('button');if(!t)return;if(t.classList.contains('px'))close(null);else if(t.getAttribute('data-c'))close(t.getAttribute('data-c'))});
+$('.btn.green',box).focus()})}
 $$('.pin').forEach(function(f){f.addEventListener('submit',function(e){e.preventDefault();var v=$('input[name=pin]',f).value.replace(/\D/g,''),ph=$('input[name=phone]',f).value.replace(/\D/g,''),o=$('.out',f.parentNode),wantLoc=$('input[name=loc]',f).checked;
  if(!/^\d{6}$/.test(v)){o.innerHTML='<span class="warn">Enter a valid 6-digit PIN code.</span>';return}
  if(ph&&!/^\d{10}$/.test(ph)){o.innerHTML='<span class="warn">Enter a 10-digit phone number, or leave it empty.</span>';return}
  track('delivery_pin_checked',{pin_length:6});
- function msgFor(loc){var ok=inHyd(v,loc);return {ok:ok,html:ok?'<span class="ok"><b>Yes, we deliver to you.</b> Healthy Hut delivers across Hyderabad and Secunderabad, including PIN '+v+'.</span>':'We could not match PIN '+v+' to our Hyderabad delivery area. <a href="https://wa.me/'+C.whatsapp+'?text='+encodeURIComponent('Hi Healthy Hut, can you deliver to PIN '+v+'?')+'" target="_blank" rel="noopener">Ask us on WhatsApp</a> and we will confirm.'}}
- function send(loc){var m=msgFor(loc),body={_subject:'Healthy Hut delivery PIN check',pin:v,phone:ph||'not given',serviceable:m.ok?'yes':'no',page:location.href,time:new Date().toISOString()};
+ function msgFor(p){var ok=inHyd(p);return {ok:ok,html:ok?'<span class="ok"><b>Yes, we deliver to you.</b> Healthy Hut delivers across Hyderabad, including PIN '+p+'.</span>':'Sorry, we deliver only within Hyderabad. PIN '+p+' is outside our delivery area. <a href="https://wa.me/'+C.whatsapp+'?text='+encodeURIComponent('Hi Healthy Hut, can you deliver to PIN '+p+'?')+'" target="_blank" rel="noopener">Ask us on WhatsApp</a> and we will confirm.'}}
+ function send(loc,dp,ch){var m=msgFor(ch),body={_subject:'Healthy Hut delivery PIN check',pin:v,typed_pin:v,device_pin:dp||'',chosen_pin:ch,phone:ph||'not given',serviceable:m.ok?'yes':'no',page:location.href,time:new Date().toISOString()};
   if(loc){body.latitude=loc.latitude;body.longitude=loc.longitude;body.accuracy_m=Math.round(loc.accuracy);body.map='https://maps.google.com/?q='+loc.latitude+','+loc.longitude}else body.location=wantLoc?'not shared':'not asked';
-  logLead('pin_check',{pin:v,phone:ph||'',serviceable:m.ok?'yes':'no'});
+  logLead('pin_check',{pin:v,typed_pin:v,device_pin:dp||'',chosen_pin:ch,phone:ph||'',serviceable:m.ok?'yes':'no'});track('delivery_pin_result',{typed_pin:v,device_pin:dp||'',chosen_pin:ch,serviceable:m.ok?'yes':'no'});
   o.innerHTML=m.html;var btn=$('button',f);btn.disabled=true;
   function done(okk){btn.disabled=false;o.innerHTML=m.html+(okk?'<br><span class="muted">Thanks, we have received your details.</span>':'')}
   var nm=($('input[name=name]',f)||{value:''}).value.trim();if(nm)body.name=nm;
   function viaForm(){try{var ifr=document.createElement('iframe');ifr.name='hhfs'+Date.now();ifr.style.display='none';document.body.appendChild(ifr);var fm=document.createElement('form');fm.method='POST';fm.action=C.formspree;fm.target=ifr.name;fm.style.display='none';Object.keys(body).forEach(function(k){var i=document.createElement('input');i.type='hidden';i.name=k;i.value=body[k];fm.appendChild(i)});document.body.appendChild(fm);fm.submit();setTimeout(function(){fm.remove();ifr.remove()},15000);return true}catch(x){return false}}
   if(C.logUrl){done(true);return}
   fetch(C.formspree,{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){if(r.ok)done(true);else{viaForm();done(false)}}).catch(function(){viaForm();done(false)})}
- if(wantLoc&&navigator.geolocation){o.textContent='Checking...';navigator.geolocation.getCurrentPosition(function(p){send(p.coords)},function(){send(null)},{timeout:8000})}else send(null)})});
+ if(wantLoc&&navigator.geolocation){o.textContent='Checking...';navigator.geolocation.getCurrentPosition(function(p){devicePin(p.coords).then(function(dp){if(dp&&dp!==v){pinModal(v,dp,$('button',f)).then(function(c){if(!c){o.textContent='';return}send(p.coords,dp,c)})}else send(p.coords,dp,v)})},function(){send(null,'',v)},{timeout:8000})}else send(null,'',v)})});
 /* menu filters + autocomplete */
 var cards=$$('[data-fcard]');
 function filt(){var q=($('#q')||{value:''}).value.toLowerCase(),c=($('#fcat')||{}).value,m=($('#fmillet')||{}).value,dt=($('#fdiet')||{}).value,n=0;
