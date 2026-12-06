@@ -200,3 +200,8 @@ body:has(#checkout) .sticky,body:has(input:focus) .sticky,body:has(textarea:focu
 .iggrid a:hover img{transform:scale(1.06)}
 footer a[rel~=me]{text-decoration:underline}
 .iggrid a{aspect-ratio:3/2}
+
+.wafloat{position:fixed;right:16px;bottom:16px;width:54px;height:54px;border-radius:50%;background:#25D366;border:0;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:pointer;z-index:55}
+@media(max-width:760px){.wafloat{bottom:84px;width:48px;height:48px}}
+body:has(#checkout) .wafloat,body:has(input:focus) .wafloat,body:has(textarea:focus) .wafloat,body:has(select:focus) .wafloat{display:none}
+@media print{.wafloat{display:none}}
