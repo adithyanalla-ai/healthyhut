@@ -40,22 +40,26 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeBag()})
 render();
 (function(){var m=location.search.match(/[?&]add=([^&]+)/);if(m&&!window.__added){window.__added=1;try{addItem(lineFor(decodeURIComponent(m[1]),1))}catch(e){}}})();
 /* delivery PIN checker */
-function inHyd(pin,loc){var n=+pin;if(n>=500001&&n<=500100)return true;if(loc&&loc.latitude>=17.2&&loc.latitude<=17.65&&loc.longitude>=78.2&&loc.longitude<=78.65)return true;return false}
+function inHyd(pin){var n=+pin;return n>=500001&&n<=500100}
+/* device PIN via OpenStreetMap Nominatim; resolves to a 6-digit string or null, never rejects */
+function devicePin(loc){return new Promise(function(res){try{var ac=new AbortController(),t=setTimeout(function(){ac.abort()},4000);fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&lat='+encodeURIComponent(loc.latitude)+'&lon='+encodeURIComponent(loc.longitude),{signal:ac.signal,headers:{'Accept':'application/json'}}).then(function(r){return r.ok?r.json():null}).then(function(j){clearTimeout(t);var pc=j&&j.address&&j.address.postcode;pc=pc?String(pc).replace(/\s+/g,''):'';res(/^\d{6}$/.test(pc)?pc:null)}).catch(function(){clearTimeout(t);res(null)})}catch(x){res(null)}})}
 $$('.pin').forEach(function(f){f.addEventListener('submit',function(e){e.preventDefault();var v=$('input[name=pin]',f).value.replace(/\D/g,''),ph=$('input[name=phone]',f).value.replace(/\D/g,''),o=$('.out',f.parentNode),wantLoc=$('input[name=loc]',f).checked;
  if(!/^\d{6}$/.test(v)){o.innerHTML='<span class="warn">Enter a valid 6-digit PIN code.</span>';return}
  if(ph&&!/^\d{10}$/.test(ph)){o.innerHTML='<span class="warn">Enter a 10-digit phone number, or leave it empty.</span>';return}
  track('delivery_pin_checked',{pin_length:6});
- function msgFor(loc){var ok=inHyd(v,loc);return {ok:ok,html:ok?'<span class="ok"><b>Yes, we deliver to you.</b> Healthy Hut delivers across Hyderabad and Secunderabad, including PIN '+v+'.</span>':'We could not match PIN '+v+' to our Hyderabad delivery area. <a href="https://wa.me/'+C.whatsapp+'?text='+encodeURIComponent('Hi Healthy Hut, can you deliver to PIN '+v+'?')+'" target="_blank" rel="noopener">Ask us on WhatsApp</a> and we will confirm.'}}
- function send(loc){var m=msgFor(loc),body={_subject:'Healthy Hut delivery PIN check',pin:v,phone:ph||'not given',serviceable:m.ok?'yes':'no',page:location.href,time:new Date().toISOString()};
+ function msgFor(dp){var wa='<a href="https://wa.me/'+C.whatsapp+'?text='+encodeURIComponent('Hi Healthy Hut, can you deliver to PIN '+(dp||v)+'?')+'" target="_blank" rel="noopener">Ask us on WhatsApp</a> and we will confirm.';
+  if(dp){var ok=inHyd(dp),h='Your location is in PIN '+dp+'. '+(ok?'<b>Yes, we deliver there.</b>':'Sorry, that area is outside our delivery area (Hyderabad and Secunderabad only).');if(v!==dp)h+='<br>You entered PIN '+v+', which is '+(inHyd(v)?'in':'outside')+' our delivery area.';return {ok:ok,html:ok?'<span class="ok">'+h+'</span>':h+' '+wa}}
+  var ok2=inHyd(v);return {ok:ok2,html:ok2?'<span class="ok"><b>Yes, we deliver to you.</b> Healthy Hut delivers across Hyderabad and Secunderabad, including PIN '+v+'.</span>':'We could not match PIN '+v+' to our Hyderabad delivery area. '+wa}}
+ function send(loc,dp){var m=msgFor(dp),body={_subject:'Healthy Hut delivery PIN check',pin:v,typed_pin:v,device_pin:dp||'',phone:ph||'not given',serviceable:m.ok?'yes':'no',page:location.href,time:new Date().toISOString()};
   if(loc){body.latitude=loc.latitude;body.longitude=loc.longitude;body.accuracy_m=Math.round(loc.accuracy);body.map='https://maps.google.com/?q='+loc.latitude+','+loc.longitude}else body.location=wantLoc?'not shared':'not asked';
-  logLead('pin_check',{pin:v,phone:ph||'',serviceable:m.ok?'yes':'no'});
+  logLead('pin_check',{pin:v,typed_pin:v,device_pin:dp||'',phone:ph||'',serviceable:m.ok?'yes':'no'});track('delivery_pin_result',{typed_pin:v,device_pin:dp||'',serviceable:m.ok?'yes':'no'});
   o.innerHTML=m.html;var btn=$('button',f);btn.disabled=true;
   function done(okk){btn.disabled=false;o.innerHTML=m.html+(okk?'<br><span class="muted">Thanks, we have received your details.</span>':'')}
   var nm=($('input[name=name]',f)||{value:''}).value.trim();if(nm)body.name=nm;
   function viaForm(){try{var ifr=document.createElement('iframe');ifr.name='hhfs'+Date.now();ifr.style.display='none';document.body.appendChild(ifr);var fm=document.createElement('form');fm.method='POST';fm.action=C.formspree;fm.target=ifr.name;fm.style.display='none';Object.keys(body).forEach(function(k){var i=document.createElement('input');i.type='hidden';i.name=k;i.value=body[k];fm.appendChild(i)});document.body.appendChild(fm);fm.submit();setTimeout(function(){fm.remove();ifr.remove()},15000);return true}catch(x){return false}}
   if(C.logUrl){done(true);return}
   fetch(C.formspree,{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){if(r.ok)done(true);else{viaForm();done(false)}}).catch(function(){viaForm();done(false)})}
- if(wantLoc&&navigator.geolocation){o.textContent='Checking...';navigator.geolocation.getCurrentPosition(function(p){send(p.coords)},function(){send(null)},{timeout:8000})}else send(null)})});
+ if(wantLoc&&navigator.geolocation){o.textContent='Checking...';navigator.geolocation.getCurrentPosition(function(p){devicePin(p.coords).then(function(dp){send(p.coords,dp)})},function(){send(null,null)},{timeout:8000})}else send(null,null)})});
 /* menu filters + autocomplete */
 var cards=$$('[data-fcard]');
 function filt(){var q=($('#q')||{value:''}).value.toLowerCase(),c=($('#fcat')||{}).value,m=($('#fmillet')||{}).value,dt=($('#fdiet')||{}).value,n=0;
