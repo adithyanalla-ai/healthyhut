@@ -19,12 +19,18 @@ HEALTHY HUT - DEPLOYMENT NOTES
    begin_checkout, generate_lead, subscription_configured, product_search, view_item, page_view.
    In GTM, publish your GA4 tag and triggers for these events; use GTM Preview mode to verify.
 
-5. Cache version: pages load assets/app.js, assets/data.js and assets/style.css with a version
-   query (currently ?v=20261206c). After you change any of those three files, bump it:
+5. Cache version: pages load assets/app.js, assets/data.js, assets/style.css, assets/chat.js and
+   assets/chat-knowledge.js with a version query (currently ?v=20261207a). After you change any of those, bump it:
        python3 tools/bust.py <new-version>      e.g. python3 tools/bust.py 20261207a
    and deploy the changed HTML pages together with the assets.
 
-6. Submit sitemap.xml in Google Search Console: https://healthyhut.in/sitemap.xml
+6. Chat assistant (replaces the floating WhatsApp button): rule-based, no API keys, runs in the browser.
+   Answers live in ONE file, assets/chat-knowledge.js (prices, facts, answers, keywords). Edit it, bump
+   the cache version (step 5) and deploy. Chats are saved to Formspree form xyejzegd (cfg.chatLog in
+   assets/data.js): one submission per chat, sent on follow-up request, close, 3 min idle or page leave.
+   Tests: node tests/chat-engine.test.js
 
-7. Instagram: https://www.instagram.com/healthyhut.india/
+7. Submit sitemap.xml in Google Search Console: https://healthyhut.in/sitemap.xml
+
+8. Instagram: https://www.instagram.com/healthyhut.india/
 Contact on site: 8712569303, hello@healthyhut.in
